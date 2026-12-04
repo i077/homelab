@@ -6,6 +6,8 @@ resources:
   - media
   - audiomuse
   - bookorbit
+  - miniflux
+  - readeck
 patches:
   # Label namespaces
   - target:

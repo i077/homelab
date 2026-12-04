@@ -1,0 +1,142 @@
+---
+# yaml-language-server: $schema=https://kubeschema.imranh.org/apps/v1/deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miniflux
+  labels:
+    app.kubernetes.io/name: miniflux
+    app.kubernetes.io/part-of: miniflux
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: miniflux
+      app.kubernetes.io/part-of: miniflux
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: miniflux
+        app.kubernetes.io/part-of: miniflux
+        app.kubernetes.io/component: app
+    spec:
+      containers:
+        - name: miniflux
+          image: ghcr.io/miniflux/miniflux:2.3.4
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: miniflux-database
+                  key: DATABASE_URL
+            - name: RUN_MIGRATIONS
+              value: "1"
+            - name: CREATE_ADMIN
+              value: "1"
+            - name: BASE_URL
+              value: https://miniflux.${DOMAIN_BASE}
+          envFrom:
+            - secretRef:
+                name: miniflux-admin
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1
+              memory: 512Mi
+          startupProbe:
+            exec:
+              command:
+                - /usr/bin/miniflux
+                - -healthcheck
+                - auto
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command:
+                - /usr/bin/miniflux
+                - -healthcheck
+                - auto
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - /usr/bin/miniflux
+                - -healthcheck
+                - auto
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsGroup: 65534
+            runAsUser: 65534
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+# yaml-language-server: $schema=https://kubeschema.imranh.org/core/v1/service
+apiVersion: v1
+kind: Service
+metadata:
+  name: miniflux
+  labels:
+    app.kubernetes.io/name: miniflux
+    app.kubernetes.io/part-of: miniflux
+    app.kubernetes.io/component: app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: miniflux
+    app.kubernetes.io/part-of: miniflux
+    app.kubernetes.io/component: app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+# yaml-language-server: $schema=https://kubeschema.imranh.org/gateway.networking.k8s.io/v1/httproute
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: miniflux
+spec:
+  hostnames:
+    # yaml-language-server-disable String does not match the pattern
+    - miniflux.${DOMAIN_BASE}
+  parentRefs:
+    - kind: Gateway
+      name: cilium
+      namespace: gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: miniflux
+          port: 80
