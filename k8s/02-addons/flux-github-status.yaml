@@ -31,7 +31,7 @@ spec:
     name: github-token
 ---
 # yaml-language-server: $schema=https://kubeschema.imranh.org/notification.toolkit.fluxcd.io/v1beta3/alert
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: github-status
