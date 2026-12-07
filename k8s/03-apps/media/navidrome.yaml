@@ -46,7 +46,7 @@ data:
     Scanner.Enabled = true
     Scanner.Schedule = "12h"
     Tags.Genre.Split = ['; ']
-    Agents = "audiomuseai,lastfm,spotify,deezer"
+    Agents = "audiomuseai,listenbrainz,spotify,deezer"
     AlbumPlayCountMode = "normalized"
 ---
 # yaml-language-server: $schema=https://kubeschema.imranh.org/apps/v1/deployment
